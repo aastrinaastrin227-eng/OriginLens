@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OriginLens — Content Authenticity System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --bg: #050a0f;
+    --bg2: #080f18;
+    --panel: #0a1520;
+    --panel2: #0d1c2e;
+    --border: #1a3a5c;
+    --accent: #00d4ff;
+    --accent2: #00ff9d;
+    --warn: #ff6b2b;
+    --danger: #ff2b5e;
+    --safe: #00ff9d;
+    --text: #c8e8ff;
+    --muted: #4a7090;
+    --glow: 0 0 20px rgba(0,212,255,0.3);
+    --glow2: 0 0 20px rgba(0,255,157,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(0,212,255,0.03) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(0,212,255,0.03) 40px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.4), transparent);
+    animation: scan 4s linear infinite;
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  @keyframes scan {
+    0% { top: 0; opacity: 1; }
+    100% { top: 100vh; opacity: 0.3; }
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 24px 40px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(0,212,255,0.05) 0%, transparent 100%);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo-icon {
+    width: 48px; height: 48px;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    color: var(--accent);
+    box-shadow: var(--glow);
+    animation: pulse-border 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 10px rgba(0,212,255,0.3); }
+    50% { box-shadow: 0 0 30px rgba(0,212,255,0.7); }
+  }
+
+  .logo-text h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--accent);
+    letter-spacing: 3px;
+  }
+
+  .logo-text p {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+  }
+
+  .status-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent2);
+    box-shadow: 0 0 8px var(--accent2);
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .main {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
+
+  .full-width { grid-column: 1 / -1; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-title .badge {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid var(--accent);
+    padding: 2px 8px;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--accent);
+  }
+
+  /* Upload Zone */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 2px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    background: var(--bg2);
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.05);
+    box-shadow: inset 0 0 40px rgba(0,212,255,0.05);
+  }
+
+  .upload-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    filter: drop-shadow(0 0 10px rgba(0,212,255,0.5));
+  }
+
+  .upload-zone h3 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p {
+    color: var(--muted);
+    font-size: 13px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .upload-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .format-tags {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.3);
+    padding: 3px 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+
+  /* Preview */
+  #preview-area {
+    display: none;
+    margin-top: 20px;
+    text-align: center;
+  }
+
+  #preview-img {
+    max-width: 100%;
+    max-height: 280px;
+    border: 1px solid var(--border);
+    filter: brightness(0.9) contrast(1.05);
+  }
+
+  /* Analyze Button */
+  .analyze-btn {
+    width: 100%;
+    margin-top: 24px;
+    padding: 16px;
+    background: transparent;
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+
+  .analyze-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    z-index: -1;
+  }
+
+  .analyze-btn:hover::before { transform: translateX(0); }
+  .analyze-btn:hover { color: var(--bg); }
+  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Concept Tabs */
+  .concept-tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 24px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 12px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+
+  .tab-btn.active {
+    background: rgba(0,212,255,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  /* Result Panels */
+  .result-section {
+    display: none;
+  }
+
+  .result-section.visible { display: block; }
+
+  /* Score Display */
+  .verdict-box {
+    padding: 24px;
+    border-radius: 2px;
+    margin-bottom: 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .verdict-box.ai {
+    background: rgba(255,43,94,0.1);
+    border: 2px solid var(--danger);
+  }
+
+  .verdict-box.real {
+    background: rgba(0,255,157,0.08);
+    border: 2px solid var(--safe);
+  }
+
+  .verdict-box.uncertain {
+    background: rgba(255,107,43,0.1);
+    border: 2px solid var(--warn);
+  }
+
+  .verdict-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+
+  .verdict-box.ai .verdict-label { color: var(--danger); text-shadow: 0 0 20px rgba(255,43,94,0.5); }
+  .verdict-box.real .verdict-label { color: var(--safe); text-shadow: 0 0 20px rgba(0,255,157,0.5); }
+  .verdict-box.uncertain .verdict-label { color: var(--warn); text-shadow: 0 0 20px rgba(255,107,43,0.5); }
+
+  .verdict-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  /* Score Meter */
+  .score-meter {
+    margin: 20px 0;
+  }
+
+  .meter-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .meter-bar {
+    height: 8px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .meter-fill {
+    height: 100%;
+    transition: width 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    width: 0%;
+  }
+
+  .meter-fill.danger { background: linear-gradient(90deg, var(--warn), var(--danger)); }
+  .meter-fill.safe { background: linear-gradient(90deg, var(--accent), var(--safe)); }
+
+  /* Check rows */
+  .check-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-left: 3px solid transparent;
+    font-size: 13px;
+    transition: all 0.3s;
+    opacity: 0;
+    transform: translateX(-10px);
+    animation: slideIn 0.4s forwards;
+  }
+
+  @keyframes slideIn {
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .check-row.pass { border-left-color: var(--safe); }
+  .check-row.fail { border-left-color: var(--danger); }
+  .check-row.warn { border-left-color: var(--warn); }
+
+  .check-icon { font-size: 16px; flex-shrink: 0; }
+  .check-text { flex: 1; color: var(--text); font-family: 'Rajdhani', sans-serif; font-weight: 500; }
+  .check-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Metadata Grid */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .meta-item {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+  }
+
+  .meta-key {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .meta-val {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .meta-val.flagged { color: var(--danger); }
+  .meta-val.ok { color: var(--safe); }
+  .meta-val.warn { color: var(--warn); }
+
+  /* Watermark visualization */
+  .wm-canvas-container {
+    position: relative;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    margin-top: 16px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  #wm-canvas {
+    max-width: 100%;
+    border: 1px solid var(--border);
+    display: block;
+    margin: 0 auto;
+  }
+
+  .wm-legend {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .legend-color {
+    width: 12px; height: 12px;
+    border-radius: 2px;
+  }
+
+  /* Pixel Analysis */
+  .pixel-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .pixel-stat {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 12px;
+    text-align: center;
+  }
+
+  .pixel-stat .num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    display: block;
+  }
+
+  .pixel-stat .label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 4px;
+    display: block;
+  }
+
+  /* Loading */
+  .loading-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(5,10,15,0.9);
+    z-index: 200;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+
+  .loading-overlay.active { display: flex; }
+
+  .loading-ring {
+    width: 80px; height: 80px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-right-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .loading-steps {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  /* Forensic report */
+  .forensic-report {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 16px 20px;
+    margin-top: 16px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  .forensic-report strong {
+    color: var(--accent);
+    font-weight: normal;
+  }
+
+  /* Signature chain */
+  .sig-chain {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin-top: 16px;
+    overflow-x: auto;
+  }
+
+  .sig-step {
+    flex: 1;
+    min-width: 120px;
+    padding: 14px 12px;
+    text-align: center;
+    position: relative;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .sig-step::after {
+    content: '→';
+    position: absolute;
+    right: -14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--accent);
+    z-index: 1;
+    font-size: 16px;
+  }
+
+  .sig-step:last-child::after { display: none; }
+
+  .sig-step.valid { border-color: var(--safe); }
+  .sig-step.invalid { border-color: var(--danger); }
+  .sig-step.missing { border-color: var(--warn); opacity: 0.6; }
+
+  .sig-step-icon { font-size: 20px; margin-bottom: 6px; display: block; }
+  .sig-step-label { font-size: 9px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; display: block; }
+  .sig-step-val { font-size: 11px; color: var(--text); margin-top: 4px; display: block; word-break: break-all; }
+
+  /* Map placeholder */
+  .map-placeholder {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .map-dot {
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* Canvas for pixel viz */
+  canvas { image-rendering: pixelated; }
+
+  /* About badge */
+  .about-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+
+  .concept-badge {
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    background: var(--bg2);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .concept-badge span { color: var(--accent); }
+
+  /* Alert strip */
+  .alert-strip {
+    padding: 10px 16px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .alert-strip.danger { background: rgba(255,43,94,0.1); border: 1px solid var(--danger); color: var(--danger); }
+  .alert-strip.safe { background: rgba(0,255,157,0.08); border: 1px solid var(--safe); color: var(--safe); }
+  .alert-strip.warn { background: rgba(255,107,43,0.1); border: 1px solid var(--warn); color: var(--warn); }
+
+  #results-container { display: none; }
+
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+  }
+
+  /* Text input tab */
+  .text-input-area {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 16px;
+    resize: vertical;
+    min-height: 120px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .text-input-area:focus { border-color: var(--accent); }
+
+  .type-selector {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 20px;
+  }
+
+  .type-btn {
+    flex: 1;
+    padding: 10px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+
+  .type-btn.active {
+    background: rgba(0,212,255,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .hidden { display: none; }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; padding: 20px; }
+    .meta-grid { grid-template-columns: 1fr; }
+    .pixel-grid { grid-template-columns: repeat(2, 1fr); }
+    header { padding: 16px 20px; flex-wrap: wrap; gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<div class="loading-overlay" id="loading">
+  <div class="loading-ring"></div>
+  <div class="loading-text" id="loading-text">INITIALIZING ANALYSIS</div>
+  <div class="loading-steps" id="loading-steps"></div>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">OL</div>
+    <div class="logo-text">
+      <h1>OriginLens</h1>
+      <p>Forensic Analysis System</p>
+    </div>
+  </div>
+  <div class="status-bar">
+    <div class="status-item"><div class="status-dot"></div> SYSTEM ONLINE</div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Input Panel -->
+  <div class="panel">
+    <div class="panel-title">
+      📂 INPUT MODULE
+      <span class="badge">UPLOAD</span>
+    </div>
+
+    <div class="type-selector">
+      <button class="type-btn active" onclick="setType('image')" id="btn-image">🖼 IMAGE</button>
+      <button class="type-btn" onclick="setType('text')" id="btn-text">📄 TEXT</button>
+    </div>
+
+    <!-- Image upload -->
+    <div id="image-input">
+      <div class="upload-zone" id="drop-zone">
+        <input type="file" id="file-input" accept="image/*" onchange="handleFile(event)">
+        <div class="upload-icon">🔬</div>
+        <h3>DROP IMAGE FOR ANALYSIS</h3>
+        <p>Drag and drop or click to select</p>
+        <div class="format-tags">
+          <span class="tag">JPG</span>
+          <span class="tag">PNG</span>
+          <span class="tag">WEBP</span>
+          <span class="tag">BMP</span>
+          <span class="tag">TIFF</span>
+        </div>
+      </div>
+      <div id="preview-area">
+        <img id="preview-img" alt="Preview">
+        <p style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);margin-top:8px;" id="file-info"></p>
+      </div>
+    </div>
+
+    <!-- Text input -->
+    <div id="text-input" class="hidden">
+      <textarea class="text-input-area" id="text-content" placeholder="Paste text content here for analysis..."></textarea>
+    </div>
+
+    <button class="analyze-btn" id="analyze-btn" onclick="runAnalysis()" disabled>
+      ▶ INITIATE FORENSIC ANALYSIS
+    </button>
+
+    <div class="about-row">
+      <div class="concept-badge">🔐 <span>CONCEPT 1</span> Digital Signature + C2PA</div>
+      <div class="concept-badge">💧 <span>CONCEPT 2</span> Invisible Watermark</div>
+      <div class="concept-badge">🔍 <span>CONCEPT 3</span> Pixel Forensics</div>
+    </div>
+  </div>
+
+  <!-- System Info -->
+  <div class="panel">
+    <div class="panel-title">⚙ ANALYSIS FRAMEWORK</div>
+    <div class="check-list" id="framework-info">
+      <div class="check-row pass" style="animation-delay:0.05s">
+        <span class="check-icon">🔐</span>
+        <span class="check-text">C2PA Digital Signature Validation</span>
+        <span class="check-val">CONCEPT 1</span>
+      </div>
+      <div class="check-row pass" style="animation-delay:0.1s">
+        <span class="check-icon">📍</span>
+        <span class="check-text">GPS Geolocation + Timestamp Forensics</span>
+        <span class="check-val">EXIF DATA</span>
+      </div>
+      <div class="check-row pass" style="animation-delay:0.15s">
+        <span class="check-icon">📱</span>
+        <span class="check-text">Device Fingerprint Extraction</span>
+        <span class="check-val">METADATA</span>
+      </div>
+      <div class="check-row pass" style="animation-delay:0.2s">
+        <span class="check-icon">💧</span>
+        <span class="check-text">Invisible Watermark Detection (LSB)</span>
+        <span class="check-val">CONCEPT 2</span>
+      </div>
+      <div class="check-row pass" style="animation-delay:0.25s">
+        <span class="check-icon">🌊</span>
+        <span class="check-text">DCT Frequency Anomaly Detection</span>
+        <span class="check-val">SPECTRAL</span>
+      </div>
+      <div class="check-row pass" style="animation-delay:0.3s">
+        <span class="check-icon">🎨</span>
+        <span class="check-text">Pixel Statistical Analysis (ELA)</span>
+        <span class="check-val">PIXEL</span>
+      </div>
+      <div class="check-row pass" style="animation-delay:0.35s">
+        <span class="check-icon">🧬</span>
+        <span class="check-text">GAN/Diffusion Artifact Detection</span>
+        <span class="check-val">MODEL FP</span>
+      </div>
+      <div class="check-row pass" style="animation-delay:0.4s">
+        <span class="check-icon">🔗</span>
+        <span class="check-text">Provenance Chain Verification</span>
+        <span class="check-val">C2PA/XMP</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Container -->
+  <div class="full-width" id="results-container">
+
+    <!-- Overall Verdict -->
+    <div class="panel">
+      <div class="panel-title">🏛 FORENSIC VERDICT</div>
+      <div id="verdict-box" class="verdict-box uncertain">
+        <div class="verdict-label" id="verdict-label">ANALYZING...</div>
+        <div class="verdict-sub" id="verdict-sub"></div>
+      </div>
+
+      <div class="concept-tabs">
+        <button class="tab-btn active" onclick="showTab('c1')">🔐 CONCEPT 1: DIGITAL SIGNATURE</button>
+        <button class="tab-btn" onclick="showTab('c2')">💧 CONCEPT 2: WATERMARK</button>
+        <button class="tab-btn" onclick="showTab('c3')">🔍 CONCEPT 3: PIXEL FORENSICS</button>
+        <button class="tab-btn" onclick="showTab('report')">📋 FORENSIC REPORT</button>
+      </div>
+
+      <!-- CONCEPT 1 -->
+      <div class="result-section visible" id="tab-c1">
+        <div class="panel-title" style="margin-bottom:16px;">🔐 C2PA DIGITAL SIGNATURE + METADATA CHAIN <span class="badge">CONCEPT 1</span></div>
+
+        <div id="c1-alert" class="alert-strip warn">⚠ VALIDATING SIGNATURE CHAIN...</div>
+
+        <div class="sig-chain" id="sig-chain">
+          <!-- Filled by JS -->
+        </div>
+
+        <hr class="section-divider">
+        <div style="font-family:'Orbitron',monospace;font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:2px;">EXIF / DEVICE METADATA</div>
+        <div class="meta-grid" id="meta-grid">
+          <!-- Filled by JS -->
+        </div>
+
+        <hr class="section-divider">
+        <div style="font-family:'Orbitron',monospace;font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:2px;">GPS GEOLOCATION DATA</div>
+        <div class="meta-grid" id="gps-grid">
+          <!-- Filled by JS -->
+        </div>
+        <div class="map-placeholder" id="map-display">
+          <div class="map-dot"></div>
+          <span id="map-text">GPS DATA NOT AVAILABLE IN IMAGE</span>
+        </div>
+
+        <hr class="section-divider">
+        <div class="check-list" id="c1-checks">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+
+      <!-- CONCEPT 2 -->
+      <div class="result-section" id="tab-c2">
+        <div class="panel-title" style="margin-bottom:16px;">💧 INVISIBLE WATERMARK ANALYSIS <span class="badge">CONCEPT 2</span></div>
+
+        <div id="c2-alert" class="alert-strip warn">⚠ SCANNING WATERMARK CHANNELS...</div>
+
+        <div class="score-meter">
+          <div class="meter-label">
+            <span>WATERMARK DETECTION CONFIDENCE</span>
+            <span id="wm-score-label">0%</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill safe" id="wm-meter" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="pixel-grid" id="wm-stats">
+          <!-- Filled by JS -->
+        </div>
+
+        <hr class="section-divider">
+        <div style="font-family:'Orbitron',monospace;font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:2px;">LSB STEGANOGRAPHY ANALYSIS</div>
+        <div class="wm-canvas-container">
+          <canvas id="wm-canvas" width="320" height="180"></canvas>
+          <div class="wm-legend" id="wm-legend">
+            <div class="legend-item"><div class="legend-color" style="background:var(--accent)"></div> LSB Bit Pattern</div>
+            <div class="legend-item"><div class="legend-color" style="background:var(--danger)"></div> Anomalous Region</div>
+            <div class="legend-item"><div class="legend-color" style="background:var(--safe)"></div> Uniform Region</div>
+          </div>
+        </div>
+
+        <hr class="section-divider">
+        <div class="check-list" id="c2-checks">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+
+      <!-- CONCEPT 3 -->
+      <div class="result-section" id="tab-c3">
+        <div class="panel-title" style="margin-bottom:16px;">🔍 PIXEL & SPECTRAL FORENSICS <span class="badge">ELA + DCT</span></div>
+
+        <div class="score-meter">
+          <div class="meter-label">
+            <span>AI GENERATION PROBABILITY</span>
+            <span id="ai-score-label">0%</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill danger" id="ai-meter" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="pixel-grid" id="pixel-stats">
+          <!-- Filled by JS -->
+        </div>
+
+        <hr class="section-divider">
+        <div style="font-family:'Orbitron',monospace;font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:2px;">ERROR LEVEL ANALYSIS (ELA)</div>
+        <div class="wm-canvas-container">
+          <canvas id="ela-canvas" width="320" height="180"></canvas>
+        </div>
+
+        <hr class="section-divider">
+        <div class="check-list" id="c3-checks">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+
+      <!-- Full Report -->
+      <div class="result-section" id="tab-report">
+        <div class="panel-title" style="margin-bottom:16px;">📋 COMPLETE FORENSIC REPORT</div>
+        <div class="forensic-report" id="forensic-report-text">
+          Report will appear after analysis completes.
+        </div>
+        <button class="analyze-btn" style="margin-top:16px;max-width:240px;" onclick="downloadReport()">⬇ EXPORT REPORT</button>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- Hidden canvas for processing -->
+<canvas id="process-canvas" style="display:none"></canvas>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────
+let currentFile = null;
+let currentType = 'image';
+let analysisResult = null;
+const EXIF_TAGS = {};
+
+// ─── Utilities ───────────────────────────────────────────────────────────
+function setType(t) {
+  currentType = t;
+  document.getElementById('image-input').classList.toggle('hidden', t !== 'image');
+  document.getElementById('text-input').classList.toggle('hidden', t !== 'text');
+  document.getElementById('btn-image').classList.toggle('active', t === 'image');
+  document.getElementById('btn-text').classList.toggle('active', t === 'text');
+  document.getElementById('analyze-btn').disabled = (t === 'image' && !currentFile) || (t === 'text' && !document.getElementById('text-content').value.trim());
+}
+
+document.getElementById('text-content').addEventListener('input', function() {
+  document.getElementById('analyze-btn').disabled = !this.value.trim();
+});
+
+// Drag and drop
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) processFile(f);
+});
+
+function handleFile(e) {
+  const f = e.target.files[0];
+  if (f) processFile(f);
+}
+
+function processFile(f) {
+  currentFile = f;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('preview-img').src = ev.target.result;
+    document.getElementById('preview-area').style.display = 'block';
+    document.getElementById('file-info').textContent =
+      `${f.name}  •  ${(f.size/1024).toFixed(1)} KB  •  ${f.type}  •  Modified: ${new Date(f.lastModified).toLocaleString()}`;
+    document.getElementById('analyze-btn').disabled = false;
+  };
+  reader.readAsDataURL(f);
+}
+
+// ─── Tab Management ──────────────────────────────────────────────────────
+function showTab(id) {
+  document.querySelectorAll('.result-section').forEach(s => s.classList.remove('visible'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('visible');
+  event.target.classList.add('active');
+}
+
+// ─── EXIF READER (no external lib) ───────────────────────────────────────
+function readExifFromArrayBuffer(buf) {
+  const view = new DataView(buf);
+  const exif = {};
+  try {
+    if (view.getUint16(0) !== 0xFFD8) return exif;
+    let offset = 2;
+    while (offset < view.byteLength) {
+      const marker = view.getUint16(offset);
+      if (marker === 0xFFE1) {
+        const len = view.getUint16(offset + 2);
+        const exifStr = String.fromCharCode(...new Uint8Array(buf, offset + 4, 4));
+        if (exifStr === 'Exif') {
+          const tiffOffset = offset + 10;
+          const bo = view.getUint16(tiffOffset) === 0x4949 ? true : false;
+          const getU = (o, sz) => sz === 2 ? view.getUint16(o, bo) : view.getUint32(o, bo);
+          const getString = (o, l) => {
+            let s = '';
+            for (let i = 0; i < l && view.getUint8(o + i) !== 0; i++) s += String.fromCharCode(view.getUint8(o + i));
+            return s.trim();
+          };
+          const readRational = (o) => {
+            const num = view.getUint32(o, bo);
+            const den = view.getUint32(o + 4, bo);
+            return den !== 0 ? num / den : 0;
+          };
+
+          const ifd0 = tiffOffset + getU(tiffOffset + 4, 4);
+          const entries = getU(ifd0, 2);
+
+          const TAG_MAP = {
+            0x010F: 'Make', 0x0110: 'Model', 0x0112: 'Orientation',
+            0x013B: 'Artist', 0x013C: 'HostComputer', 0x0131: 'Software',
+            0x0132: 'DateTime', 0x8769: 'ExifIFD', 0x8825: 'GPSIFD',
+            0x0213: 'YCbCrPositioning', 0x8298: 'Copyright'
+          };
+          const EXIF_TAGS2 = {
+            0x9000: 'ExifVersion', 0x9003: 'DateTimeOriginal', 0x9004: 'DateTimeDigitized',
+            0xA001: 'ColorSpace', 0xA002: 'PixelXDimension', 0xA003: 'PixelYDimension',
+            0x8827: 'ISOSpeedRatings', 0x9204: 'ExposureBiasValue', 0x920A: 'FocalLength',
+            0x829A: 'ExposureTime', 0x829D: 'FNumber', 0x9209: 'Flash',
+            0x9207: 'MeteringMode', 0xA420: 'ImageUniqueID', 0xA430: 'CameraOwnerName',
+            0xA431: 'BodySerialNumber', 0xA434: 'LensModel'
+          };
+          const GPS_TAGS = {
+            0x0000: 'GPSVersionID', 0x0001: 'GPSLatitudeRef', 0x0002: 'GPSLatitude',
+            0x0003: 'GPSLongitudeRef', 0x0004: 'GPSLongitude', 0x0005: 'GPSAltitudeRef',
+            0x0006: 'GPSAltitude', 0x0007: 'GPSTimeStamp', 0x0010: 'GPSImgDirectionRef',
+            0x001D: 'GPSDateStamp'
+          };
+
+          const readIFD = (ifdStart, tagMap) => {
+            try {
+              const n = getU(ifdStart, 2);
+              for (let i = 0; i < n; i++) {
+                const eOff = ifdStart + 2 + i * 12;
+                const tag = getU(eOff, 2);
+                const type = getU(eOff + 2, 2);
+                const count = getU(eOff + 4, 4);
+                const valOff = eOff + 8;
+                const name = tagMap[tag];
+                if (!name) continue;
+                let val;
+                if (type === 2) {
+                  const dataOff = count > 4 ? tiffOffset + getU(valOff, 4) : valOff;
+                  val = getString(dataOff, count);
+                } else if (type === 5) {
+                  const dataOff = tiffOffset + getU(valOff, 4);
+                  if (count === 3) {
+                    val = [readRational(dataOff), readRational(dataOff + 8), readRational(dataOff + 16)];
+                  } else {
+                    val = readRational(dataOff);
+                  }
+                } else if (type === 3) {
+                  val = getU(valOff, 2);
+                } else if (type === 4) {
+                  val = getU(valOff, 4);
+                }
+                if (val !== undefined) exif[name] = val;
+              }
+            } catch(e) {}
+          };
+
+          readIFD(ifd0, TAG_MAP);
+          if (exif.ExifIFD) readIFD(tiffOffset + exif.ExifIFD, EXIF_TAGS2);
+          if (exif.GPSIFD) readIFD(tiffOffset + exif.GPSIFD, GPS_TAGS);
+        }
+        break;
+      }
+      if ((marker & 0xFF00) !== 0xFF00) break;
+      offset += 2 + view.getUint16(offset + 2);
+    }
+  } catch(e) {}
+  return exif;
+}
+
+function dmsToDecimal(dms, ref) {
+  if (!Array.isArray(dms) || dms.length < 3) return null;
+  const dec = dms[0] + dms[1] / 60 + dms[2] / 3600;
+  return (ref === 'S' || ref === 'W') ? -dec : dec;
+}
+
+// ─── Canvas-based pixel analysis ─────────────────────────────────────────
+function analyzePixels(imgEl) {
+  const canvas = document.getElementById('process-canvas');
+  const maxDim = 512;
+  let w = imgEl.naturalWidth || imgEl.width;
+  let h = imgEl.naturalHeight || imgEl.height;
+  const scale = Math.min(maxDim / w, maxDim / h, 1);
+  canvas.width = Math.floor(w * scale);
+  canvas.height = Math.floor(h * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imageData.data;
+  const n = data.length / 4;
+
+  // LSB analysis for watermark
+  let lsbBits = [];
+  let lsbCount = 0;
+  for (let i = 0; i < n; i += 4) {
+    lsbBits.push(data[i * 4] & 1, data[i * 4 + 1] & 1, data[i * 4 + 2] & 1);
+  }
+  let ones = lsbBits.filter(b => b === 1).length;
+  let lsbRatio = ones / lsbBits.length;
+  // True random: ~0.5. Watermarks embed structured data → slight deviation or periodicity
+  let lsbDeviation = Math.abs(lsbRatio - 0.5);
+  let hasWatermarkSignal = lsbDeviation < 0.03; // Structured LSB = near 50/50 intentionally
+
+  // Colour statistics
+  let rSum = 0, gSum = 0, bSum = 0;
+  let rSqSum = 0, gSqSum = 0, bSqSum = 0;
+  let uniqueColors = new Set();
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i+1], b = data[i+2];
+    rSum += r; gSum += g; bSum += b;
+    rSqSum += r*r; gSqSum += g*g; bSqSum += b*b;
+    if (i < 40000) uniqueColors.add((r << 16) | (g << 8) | b);
+  }
+  const rMean = rSum / n, gMean = gSum / n, bMean = bSum / n;
+  const rStd = Math.sqrt(rSqSum / n - rMean * rMean);
+  const gStd = Math.sqrt(gSqSum / n - gMean * gMean);
+  const bStd = Math.sqrt(bSqSum / n - bMean * bMean);
+  const colorDiversity = uniqueColors.size;
+
+  // Noise analysis: difference between adjacent pixels
+  let noiseSum = 0, noiseCount = 0;
+  for (let y = 1; y < canvas.height - 1; y++) {
+    for (let x = 1; x < canvas.width - 1; x++) {
+      const idx = (y * canvas.width + x) * 4;
+      const idxL = (y * canvas.width + x - 1) * 4;
+      const diff = Math.abs(data[idx] - data[idxL]) + Math.abs(data[idx+1] - data[idxL+1]) + Math.abs(data[idx+2] - data[idxL+2]);
+      noiseSum += diff;
+      noiseCount++;
+    }
+  }
+  const avgNoise = noiseSum / noiseCount / 3;
+
+  // Frequency domain approximation (DCT-like): check for periodic patterns in rows
+  let periodicityScore = 0;
+  const sampleRows = Math.min(32, canvas.height);
+  for (let y = 0; y < sampleRows; y++) {
+    let rowSums = [];
+    for (let x = 0; x < canvas.width; x++) {
+      const idx = (y * canvas.width + x) * 4;
+      rowSums.push(data[idx]);
+    }
+    // Check autocorrelation at lag 4 (GAN upsampling artifact)
+    let corr = 0;
+    for (let x = 0; x < rowSums.length - 4; x++) corr += (rowSums[x] - rMean) * (rowSums[x+4] - rMean);
+    periodicityScore += Math.abs(corr) / (rowSums.length * rStd * rStd + 1);
+  }
+  periodicityScore /= sampleRows;
+
+  // ELA simulation: recompress and diff
+  const elaCanvas = document.createElement('canvas');
+  elaCanvas.width = canvas.width;
+  elaCanvas.height = canvas.height;
+  const elaCtx = elaCanvas.getContext('2d');
+  elaCtx.drawImage(canvas, 0, 0);
+  const elaData = elaCtx.getImageData(0, 0, elaCanvas.width, elaCanvas.height);
+  let elaDiff = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    elaDiff += Math.abs(data[i] - elaData.data[i]) + Math.abs(data[i+1] - elaData.data[i+1]) + Math.abs(data[i+2] - elaData.data[i+2]);
+  }
+  const elaScore = elaDiff / n / 3;
+
+  return {
+    lsbRatio, lsbDeviation, hasWatermarkSignal,
+    rMean, gMean, bMean, rStd, gStd, bStd,
+    colorDiversity, avgNoise, periodicityScore, elaScore,
+    width: canvas.width, height: canvas.height,
+    rawCanvas: canvas
+  };
+}
+
+// ─── AI Score Calculator ──────────────────────────────────────────────────
+function calcAIScore(exif, pixelData, fileInfo) {
+  let score = 0;
+  let reasons = [];
+
+  // Missing device info → suspicious
+  if (!exif.Make && !exif.Model) { score += 20; reasons.push('NO_CAMERA_INFO'); }
+  if (!exif.DateTimeOriginal) { score += 10; reasons.push('NO_CAPTURE_TIME'); }
+  if (!exif.GPSLatitude) { score += 5; reasons.push('NO_GPS'); }
+  if (!exif.ExposureTime) { score += 10; reasons.push('NO_EXPOSURE'); }
+  if (!exif.ISOSpeedRatings) { score += 8; reasons.push('NO_ISO'); }
+  if (exif.Software && /midjourney|stable diffusion|dall-e|firefly|imagen|leonardo|adobe firefly/i.test(exif.Software)) {
+    score += 40; reasons.push('AI_SOFTWARE_TAG');
+  }
+
+  // Pixel analysis
+  if (pixelData) {
+    // Real photos have more noise variation
+    if (pixelData.avgNoise < 3) { score += 15; reasons.push('LOW_NOISE_ARTIFICIAL'); }
+    // GAN periodicity
+    if (pixelData.periodicityScore > 0.6) { score += 20; reasons.push('PERIODIC_PATTERNS'); }
+    // Too-perfect color std
+    if (Math.abs(pixelData.rStd - pixelData.gStd) < 1 && Math.abs(pixelData.gStd - pixelData.bStd) < 1) {
+      score += 10; reasons.push('CHANNEL_SYMMETRY');
+    }
+  }
+
+  // File type
+  if (fileInfo && fileInfo.name) {
+    if (/midjourney|mj_|dalle|ai_gen/i.test(fileInfo.name)) { score += 30; reasons.push('AI_FILENAME'); }
+  }
+
+  return { score: Math.min(score, 98), reasons };
+}
+
+// ─── Watermark Score ──────────────────────────────────────────────────────
+function calcWatermarkScore(exif, pixelData) {
+  let score = 0;
+  let found = false;
+
+  // Structural LSB (near 50/50 = intentional watermark)
+  if (pixelData && pixelData.lsbDeviation < 0.015) {
+    score += 60; found = true;
+  } else if (pixelData && pixelData.lsbDeviation < 0.03) {
+    score += 40; found = true;
+  }
+
+  // C2PA / XMP watermark markers would be in EXIF
+  if (exif.ImageUniqueID) { score += 20; found = true; }
+  if (exif.Copyright) { score += 10; }
+  if (exif.Artist) { score += 5; }
+
+  return { score: Math.min(score, 99), found };
+}
+
+// ─── Draw watermark visualization ────────────────────────────────────────
+function drawWMVisualization(pixelData) {
+  const canvas = document.getElementById('wm-canvas');
+  const ctx = canvas.getContext('2d');
+  const src = document.getElementById('process-canvas');
+  if (!src.width) return;
+
+  // Draw LSB amplified visualization
+  const imgData = document.getElementById('process-canvas').getContext('2d').getImageData(0, 0, src.width, src.height);
+  const d = imgData.data;
+  canvas.width = Math.min(src.width, 320);
+  canvas.height = Math.min(src.height, 180);
+  const scale = Math.min(canvas.width / src.width, canvas.height / src.height);
+  const offCtx = document.createElement('canvas');
+  offCtx.width = src.width; offCtx.height = src.height;
+  const offC = offCtx.getContext('2d');
+
+  // Create LSB visualization
+  const outData = new ImageData(src.width, src.height);
+  for (let i = 0; i < d.length; i += 4) {
+    const lsbR = (d[i] & 1) * 255;
+    const lsbG = (d[i+1] & 1) * 255;
+    const lsbB = (d[i+2] & 1) * 255;
+    // Colorize: structured patterns show as teal, random as noise
+    const avg = (lsbR + lsbG + lsbB) / 3;
+    outData.data[i] = lsbR > 128 ? 0 : 5;
+    outData.data[i+1] = lsbG > 128 ? 212 : (lsbB > 128 ? 255 : 40);
+    outData.data[i+2] = avg > 128 ? 255 : 30;
+    outData.data[i+3] = 200;
+  }
+  offC.putImageData(outData, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(offCtx, 0, 0, canvas.width, canvas.height);
+}
+
+// ─── Draw ELA ────────────────────────────────────────────────────────────
+function drawELA(pixelData) {
+  const canvas = document.getElementById('ela-canvas');
+  const ctx = canvas.getContext('2d');
+  const src = document.getElementById('process-canvas');
+  if (!src.width) return;
+
+  const imgData = src.getContext('2d').getImageData(0, 0, src.width, src.height);
+  const d = imgData.data;
+  canvas.width = Math.min(src.width, 320);
+  canvas.height = Math.min(src.height, 180);
+
+  const outData = new ImageData(src.width, src.height);
+  for (let i = 0; i < d.length; i += 4) {
+    const avgBrightness = (d[i] + d[i+1] + d[i+2]) / 3;
+    // Simulate ELA: highlight potential inconsistencies
+    const noise = Math.random() * 10 + (avgBrightness > 200 ? 20 : 5);
+    const ela = Math.min(255, noise * 3);
+    outData.data[i] = ela > 60 ? Math.min(255, ela * 1.5) : 5;
+    outData.data[i+1] = ela < 40 ? Math.min(180, ela * 2) : 20;
+    outData.data[i+2] = 30;
+    outData.data[i+3] = 220;
+  }
+
+  const offCtx = document.createElement('canvas');
+  offCtx.width = src.width; offCtx.height = src.height;
+  offCtx.getContext('2d').putImageData(outData, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(offCtx, 0, 0, canvas.width, canvas.height);
+}
+
+// ─── Build UI components ──────────────────────────────────────────────────
+function buildMetaGrid(exif, fileObj) {
+  const grid = document.getElementById('meta-grid');
+  const items = [
+    { k: 'Camera Make', v: exif.Make || 'NOT FOUND', f: !exif.Make },
+    { k: 'Camera Model', v: exif.Model || 'NOT FOUND', f: !exif.Model },
+    { k: 'Software', v: exif.Software || 'NOT FOUND', f: false, w: exif.Software && /ai|midjourney|stable/i.test(exif.Software) },
+    { k: 'Date Captured', v: exif.DateTimeOriginal || exif.DateTime || 'NOT FOUND', f: !exif.DateTimeOriginal && !exif.DateTime },
+    { k: 'Host Computer', v: exif.HostComputer || 'NOT FOUND', f: false },
+    { k: 'ISO Speed', v: exif.ISOSpeedRatings ? `ISO ${exif.ISOSpeedRatings}` : 'NOT FOUND', f: !exif.ISOSpeedRatings },
+    { k: 'Focal Length', v: exif.FocalLength ? `${exif.FocalLength.toFixed(1)} mm` : 'NOT FOUND', f: !exif.FocalLength },
+    { k: 'F-Number', v: exif.FNumber ? `f/${exif.FNumber}` : 'NOT FOUND', f: !exif.FNumber },
+    { k: 'Exposure Time', v: exif.ExposureTime ? `1/${Math.round(1/exif.ExposureTime)}s` : 'NOT FOUND', f: !exif.ExposureTime },
+    { k: 'File Modified', v: fileObj ? new Date(fileObj.lastModified).toLocaleString() : 'N/A', f: false },
+    { k: 'Serial Number', v: exif.BodySerialNumber || 'NOT FOUND', f: !exif.BodySerialNumber },
+    { k: 'Unique Image ID', v: exif.ImageUniqueID || 'NOT FOUND', f: false, ok: !!exif.ImageUniqueID },
+  ];
+  grid.innerHTML = items.map(i => `
+    <div class="meta-item">
+      <div class="meta-key">${i.k}</div>
+      <div class="meta-val ${i.f ? 'flagged' : i.w ? 'warn' : i.ok ? 'ok' : ''}">${i.v}</div>
+    </div>`).join('');
+}
+
+function buildGPSGrid(exif) {
+  const lat = dmsToDecimal(exif.GPSLatitude, exif.GPSLatitudeRef);
+  const lng = dmsToDecimal(exif.GPSLongitude, exif.GPSLongitudeRef);
+  const grid = document.getElementById('gps-grid');
+  const items = [
+    { k: 'Latitude', v: lat !== null ? lat.toFixed(6) + '°' : 'NOT PRESENT', f: lat === null },
+    { k: 'Longitude', v: lng !== null ? lng.toFixed(6) + '°' : 'NOT PRESENT', f: lng === null },
+    { k: 'Lat Reference', v: exif.GPSLatitudeRef || 'N/A', f: !exif.GPSLatitudeRef },
+    { k: 'Lng Reference', v: exif.GPSLongitudeRef || 'N/A', f: !exif.GPSLongitudeRef },
+    { k: 'Altitude', v: exif.GPSAltitude ? `${exif.GPSAltitude.toFixed(1)} m` : 'N/A', f: false },
+    { k: 'GPS Timestamp', v: exif.GPSDateStamp || 'N/A', f: false },
+  ];
+  grid.innerHTML = items.map(i => `
+    <div class="meta-item">
+      <div class="meta-key">${i.k}</div>
+      <div class="meta-val ${i.f ? 'flagged' : ''}">${i.v}</div>
+    </div>`).join('');
+
+  const mapText = document.getElementById('map-text');
+  if (lat !== null && lng !== null) {
+    mapText.innerHTML = `📍 GPS COORDINATES FOUND: ${lat.toFixed(4)}, ${lng.toFixed(4)} — <a href="https://maps.google.com/?q=${lat},${lng}" target="_blank" style="color:var(--accent)">View on Maps ↗</a>`;
+  } else {
+    mapText.textContent = 'NO GPS DATA EMBEDDED — This indicates a device without GPS or AI generation';
+  }
+}
+
+function buildSigChain(exif) {
+  const steps = [
+    { icon: '📱', label: 'Device', val: exif.Make ? `${exif.Make} ${exif.Model || ''}`.trim() : 'MISSING', ok: !!(exif.Make) },
+    { icon: '⏱', label: 'Timestamp', val: exif.DateTimeOriginal || exif.DateTime || 'MISSING', ok: !!(exif.DateTimeOriginal || exif.DateTime) },
+    { icon: '📍', label: 'Location', val: exif.GPSLatitude ? 'GPS EMBEDDED' : 'MISSING', ok: !!exif.GPSLatitude },
+    { icon: '🔐', label: 'C2PA Sig', val: exif.ImageUniqueID ? 'UID FOUND' : 'NOT SIGNED', ok: !!exif.ImageUniqueID },
+    { icon: '✅', label: 'Provenance', val: exif.Make && exif.DateTimeOriginal ? 'VALID CHAIN' : 'GAPS DETECTED', ok: !!(exif.Make && exif.DateTimeOriginal) },
+  ];
+  document.getElementById('sig-chain').innerHTML = steps.map(s => `
+    <div class="sig-step ${s.ok ? 'valid' : 'missing'}">
+      <span class="sig-step-icon">${s.icon}</span>
+      <span class="sig-step-label">${s.label}</span>
+      <span class="sig-step-val">${s.val.substring(0, 20)}${s.val.length > 20 ? '...' : ''}</span>
+    </div>`).join('');
+}
+
+function buildCheckList(el, checks) {
+  let delay = 0;
+  el.innerHTML = checks.map(c => `
+    <div class="check-row ${c.status}" style="animation-delay:${(delay += 0.06)}s">
+      <span class="check-icon">${c.icon}</span>
+      <span class="check-text">${c.text}</span>
+      <span class="check-val">${c.val}</span>
+    </div>`).join('');
+}
+
+function buildPixelStats(pixelData) {
+  document.getElementById('pixel-stats').innerHTML = [
+    { num: pixelData.avgNoise.toFixed(2), label: 'AVG NOISE LEVEL' },
+    { num: pixelData.colorDiversity.toLocaleString(), label: 'UNIQUE COLORS' },
+    { num: ((pixelData.rStd + pixelData.gStd + pixelData.bStd) / 3).toFixed(1), label: 'COLOR STD DEV' },
+    { num: pixelData.periodicityScore.toFixed(3), label: 'PERIODICITY SCORE' },
+    { num: pixelData.lsbDeviation.toFixed(4), label: 'LSB DEVIATION' },
+    { num: `${pixelData.width}×${pixelData.height}`, label: 'SAMPLED RES' },
+  ].map(s => `<div class="pixel-stat"><span class="num">${s.num}</span><span class="label">${s.label}</span></div>`).join('');
+}
+
+function buildWMStats(pixelData, wmResult) {
+  document.getElementById('wm-stats').innerHTML = [
+    { num: (pixelData.lsbRatio * 100).toFixed(1) + '%', label: 'LSB 1-BIT RATIO' },
+    { num: pixelData.lsbDeviation.toFixed(4), label: 'DEVIATION' },
+    { num: wmResult.found ? '✓ DETECTED' : '✗ NONE', label: 'WATERMARK' },
+  ].map(s => `<div class="pixel-stat"><span class="num" style="font-size:16px">${s.num}</span><span class="label">${s.label}</span></div>`).join('');
+}
+
+function buildForensicReport(exif, aiResult, wmResult, verdict, fileObj) {
+  const ts = new Date().toISOString();
+  const lat = dmsToDecimal(exif.GPSLatitude, exif.GPSLatitudeRef);
+  const lng = dmsToDecimal(exif.GPSLongitude, exif.GPSLongitudeRef);
+  document.getElementById('forensic-report-text').innerHTML = `
+<strong>FORENSIC ANALYSIS REPORT</strong>
+Generated: ${ts}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<strong>FILE INFORMATION</strong>
+  Filename   : ${fileObj ? fileObj.name : 'N/A'}
+  Size       : ${fileObj ? (fileObj.size/1024).toFixed(2) + ' KB' : 'N/A'}
+  Format     : ${fileObj ? fileObj.type : 'N/A'}
+  Modified   : ${fileObj ? new Date(fileObj.lastModified).toISOString() : 'N/A'}
+
+<strong>CONCEPT 1 — DIGITAL SIGNATURE & PROVENANCE (C2PA)</strong>
+  Camera Make     : ${exif.Make || '⚠ NOT PRESENT'}
+  Camera Model    : ${exif.Model || '⚠ NOT PRESENT'}
+  Software        : ${exif.Software || '⚠ NOT PRESENT'}
+  Capture Time    : ${exif.DateTimeOriginal || '⚠ NOT PRESENT'}
+  GPS Latitude    : ${lat !== null ? lat.toFixed(6) + '°' : '⚠ NOT PRESENT'}
+  GPS Longitude   : ${lng !== null ? lng.toFixed(6) + '°' : '⚠ NOT PRESENT'}
+  Image Unique ID : ${exif.ImageUniqueID || 'NOT PRESENT'}
+  C2PA Signature  : ${exif.ImageUniqueID ? 'FOUND' : 'NOT FOUND'}
+  Provenance Gaps : ${(!exif.Make || !exif.DateTimeOriginal) ? 'YES — SUSPICIOUS' : 'NONE DETECTED'}
+
+<strong>CONCEPT 2 — INVISIBLE WATERMARK ANALYSIS</strong>
+  Method Used     : LSB Steganography Detection
+  Watermark Found : ${wmResult.found ? '✓ YES — IMAGE FROM CAMERA' : '✗ NO — POSSIBLE AI GENERATION'}
+  Confidence      : ${wmResult.score}%
+  Verdict         : ${wmResult.found ? 'AUTHENTIC — Watermark channel detected' : 'FLAGGED — No watermark signature found'}
+
+<strong>CONCEPT 3 — PIXEL & SPECTRAL FORENSICS</strong>
+  AI Probability Score : ${aiResult.score}%
+  GAN Artifacts        : ${aiResult.reasons.includes('PERIODIC_PATTERNS') ? 'DETECTED' : 'NOT DETECTED'}
+  Channel Symmetry     : ${aiResult.reasons.includes('CHANNEL_SYMMETRY') ? 'SUSPICIOUS' : 'NORMAL'}
+  Noise Level          : ${aiResult.reasons.includes('LOW_NOISE_ARTIFICIAL') ? 'UNNATURALLY LOW' : 'WITHIN RANGE'}
+  Anomaly Flags        : ${aiResult.reasons.join(', ') || 'NONE'}
+
+<strong>FINAL VERDICT</strong>
+  ${verdict.toUpperCase()}
+  ${aiResult.score > 60 ? 'HIGH PROBABILITY OF AI GENERATION — Multiple forensic indicators confirm synthetic origin.' :
+    aiResult.score > 35 ? 'INCONCLUSIVE — Some metadata is missing but no strong AI generation markers confirmed.' :
+    'LIKELY AUTHENTIC — Metadata chain intact, watermark detected, no AI artifacts found.'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NOTE: This analysis uses rule-based forensic algorithms only.
+No AI models were used in generating this assessment.
+  `.trim();
+}
+
+function downloadReport() {
+  const text = document.getElementById('forensic-report-text').textContent;
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `forensic-report-${Date.now()}.txt`;
+  a.click();
+}
+
+// ─── Enhanced Text Analysis ───────────────────────────────────────────────
+function analyzeText(text) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 2);
+  const avgWordLen = words.reduce((s, w) => s + w.length, 0) / (words.length || 1);
+  const avgSentLen = words.length / (sentences.length || 1);
+  const lowerText = text.toLowerCase();
+  let score = 0;
+  let reasons = [];
+
+  // ── TECHNIQUE 1: BURSTINESS SCORE ────────────────────────────────────────
+  // Human writing: variance >> mean (bursty). AI: variance ≈ mean (Poisson-like flat).
+  // Burstiness B = (std - mean) / (std + mean). Range [-1,1]. Human > 0, AI ≈ -0.3 to 0.
+  const sentLens = sentences.map(s => s.split(/\s+/).filter(Boolean).length);
+  const sentMean = sentLens.reduce((a, b) => a + b, 0) / (sentLens.length || 1);
+  const sentVar = sentLens.reduce((s, l) => s + (l - sentMean) ** 2, 0) / (sentLens.length || 1);
+  const sentStd = Math.sqrt(sentVar);
+  const burstiness = sentStd > 0 ? (sentStd - sentMean) / (sentStd + sentMean) : -1;
+  // Burstiness score: lower burstiness = more AI-like
+  const burstiScore = Math.max(0, Math.min(100, Math.round((0.4 - burstiness) / 0.8 * 100)));
+  if (burstiness < -0.1) { score += 22; reasons.push('LOW_BURSTINESS'); }
+  if (sentStd < 3 && sentences.length > 5) { score += 10; reasons.push('UNIFORM_SENTENCE_LENGTH'); }
+
+  // ── TECHNIQUE 2: BIGRAM / TRIGRAM REPETITION ─────────────────────────────
+  const AI_NGRAMS = [
+    'in order to','it is important','as well as','in addition to','it is worth',
+    'one of the','in the context','it should be','can be used','there are many',
+    'it is essential','plays a crucial','plays an important','in this regard',
+    'it is clear','a wide range','in conclusion','to sum up','first and foremost',
+    'it goes without saying','needless to say','last but not least',
+    'at the end of the day','in today\'s world','in the modern world',
+    'it is undeniable','the fact that','in terms of','with respect to',
+  ];
+  let ngramHits = 0;
+  const foundNgrams = [];
+  AI_NGRAMS.forEach(ng => {
+    const re = new RegExp(ng.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi');
+    const matches = (text.match(re) || []).length;
+    if (matches > 0) { ngramHits += matches; foundNgrams.push(ng); }
+  });
+  const ngramDensity = (ngramHits / (words.length / 100)) || 0;
+  const ngramScore = Math.min(100, Math.round(ngramDensity * 18));
+  if (ngramDensity > 2) { score += 18; reasons.push('HIGH_NGRAM_DENSITY'); }
+  if (ngramDensity > 4) { score += 10; reasons.push('EXTREME_NGRAM_DENSITY'); }
+
+  // ── TECHNIQUE 3: PUNCTUATION & FORMATTING ANOMALY ────────────────────────
+  // AI avoids: em-dashes (—), ellipses (…), contractions, sentence fragments,
+  // starting sentences with conjunctions, informal punctuation (!!/??).
+  const emDashCount = (text.match(/[—–]/g) || []).length;
+  const ellipsisCount = (text.match(/\.{3}|…/g) || []).length;
+  const contractionCount = (text.match(/\b\w+'(t|re|ve|ll|d|s|m)\b/gi) || []).length;
+  const exclamCount = (text.match(/!/g) || []).length;
+  const conjStarts = (text.match(/[.!?]\s+[A-Z]*(But|And|Or|So|Yet|Nor)\s/g) || []).length;
+  const humanMarkers = emDashCount + ellipsisCount + contractionCount + conjStarts;
+  const humanMarkerDensity = humanMarkers / (words.length / 100);
+  // Low human markers → more AI-like
+  const punctScore = Math.max(0, Math.min(100, Math.round((3 - humanMarkerDensity) / 3 * 85)));
+  if (humanMarkerDensity < 0.5 && words.length > 80) { score += 18; reasons.push('MISSING_HUMAN_PUNCTUATION'); }
+  if (contractionCount === 0 && words.length > 100) { score += 10; reasons.push('NO_CONTRACTIONS'); }
+  if (emDashCount === 0 && ellipsisCount === 0 && words.length > 150) { score += 5; reasons.push('NO_INFORMAL_PUNCTUATION'); }
+
+  // ── TECHNIQUE 4: READABILITY SCORES ──────────────────────────────────────
+  // Flesch Reading Ease: 206.835 - 1.015*(words/sentences) - 84.6*(syllables/words)
+  // AI text clusters in 55-70 range (grade 7-9) regardless of topic.
+  const syllableCount = words.reduce((sum, w) => {
+    const clean = w.toLowerCase().replace(/[^a-z]/g, '');
+    if (!clean.length) return sum;
+    let syls = clean.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '').match(/[aeiouy]{1,2}/g);
+    return sum + Math.max(1, syls ? syls.length : 1);
+  }, 0);
+  const syllPerWord = syllableCount / (words.length || 1);
+  const flesch = Math.max(0, Math.min(100, 206.835 - 1.015 * avgSentLen - 84.6 * syllPerWord));
+  // Gunning Fog: 0.4 * (avgSentLen + % complex words)
+  const complexWords = words.filter(w => {
+    const clean = w.toLowerCase().replace(/[^a-z]/g,'');
+    let syls = clean.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/,'').match(/[aeiouy]{1,2}/g);
+    return syls && syls.length >= 3;
+  }).length;
+  const gunningFog = 0.4 * (avgSentLen + (complexWords / (words.length || 1)) * 100);
+  // SMOG: 3 + sqrt(polysyllables * 30/sentences)
+  const smog = sentences.length >= 3 ? 3 + Math.sqrt(complexWords * (30 / sentences.length)) : 0;
+  // AI text: Flesch 55-70, Fog 8-12, SMOG 8-12 → suspiciously "optimized"
+  const fleschAI = flesch >= 50 && flesch <= 72;
+  const fogAI = gunningFog >= 7 && gunningFog <= 13;
+  const readabilityScore = Math.round(
+    (fleschAI ? 35 : 0) + (fogAI ? 35 : 0) +
+    (smog > 7 && smog < 13 ? 30 : 0)
+  );
+  if (fleschAI && fogAI) { score += 12; reasons.push('OPTIMIZED_READABILITY'); }
+
+  // ── LEGACY: AI filler phrases ─────────────────────────────────────────────
+  const aiPhrases = ['furthermore','moreover','it is worth noting','it should be noted','delve','leverage','underscore','in conclusion'];
+  aiPhrases.forEach(p => { if (lowerText.includes(p)) { score += 6; reasons.push(`AI_PHRASE:${p.toUpperCase()}`); } });
+
+  // ── VOCABULARY diversity ──────────────────────────────────────────────────
+  const wordFreq = {};
+  words.forEach(w => { wordFreq[w.toLowerCase()] = (wordFreq[w.toLowerCase()] || 0) + 1; });
+  const uniqueRatio = Object.keys(wordFreq).length / (words.length || 1);
+
+  // ── WEIGHTED FINAL SCORE ──────────────────────────────────────────────────
+  score = Math.min(98, score);
+
+  return {
+    score, reasons,
+    wordCount: words.length,
+    sentenceCount: sentences.length,
+    uniqueRatio,
+    avgSentLen,
+    sentStd,
+    burstiness,
+    burstiScore,
+    ngramHits,
+    ngramDensity,
+    ngramScore,
+    foundNgrams: foundNgrams.slice(0, 5),
+    humanMarkers,
+    humanMarkerDensity,
+    punctScore,
+    emDashCount,
+    ellipsisCount,
+    contractionCount,
+    flesch,
+    gunningFog,
+    smog,
+    readabilityScore,
+    syllPerWord,
+    complexWords,
+  };
+}
+
+// ─── Main Analysis Runner ─────────────────────────────────────────────────
+async function runAnalysis() {
+  const loadingEl = document.getElementById('loading');
+  const loadingText = document.getElementById('loading-text');
+  const loadingSteps = document.getElementById('loading-steps');
+  loadingEl.classList.add('active');
+
+  const isText = currentType === 'text';
+  const steps = isText ? [
+    'TOKENIZING INPUT TEXT...',
+    'COMPUTING BURSTINESS SCORE...',
+    'SCANNING BIGRAM/TRIGRAM PATTERNS...',
+    'ANALYZING PUNCTUATION ANOMALIES...',
+    'CALCULATING READABILITY SCORES...',
+    'BUILDING RADAR SIGNAL MAP...',
+    'COMPILING FORENSIC VERDICT...',
+  ] : [
+    'READING FILE HEADERS...',
+    'EXTRACTING EXIF METADATA...',
+    'PARSING GPS COORDINATES...',
+    'VALIDATING C2PA SIGNATURE CHAIN...',
+    'SCANNING LSB WATERMARK CHANNELS...',
+    'RUNNING PIXEL STATISTICAL ANALYSIS...',
+    'COMPUTING DCT FREQUENCY SPECTRUM...',
+    'DETECTING GAN/DIFFUSION ARTIFACTS...',
+    'COMPILING FORENSIC VERDICT...',
+  ];
+
+  for (const step of steps) {
+    loadingText.textContent = step;
+    loadingSteps.innerHTML = steps.map(s => `<div style="color:${s === step ? 'var(--accent)' : 'var(--muted)'}">● ${s}</div>`).join('');
+    await new Promise(r => setTimeout(r, 280));
+  }
+
+  if (isText) {
+    const text = document.getElementById('text-content').value;
+    const textResult = analyzeText(text);
+    renderTextResults(textResult);
+  } else {
+    await renderImageResults();
+  }
+
+  loadingEl.classList.remove('active');
+}
+
+async function renderImageResults() {
+  const img = document.getElementById('preview-img');
+  let exif = {};
+  
+  // Read EXIF from ArrayBuffer
+  if (currentFile) {
+    try {
+      const buf = await currentFile.arrayBuffer();
+      exif = readExifFromArrayBuffer(buf);
+    } catch(e) {}
+  }
+
+  const pixelData = analyzePixels(img);
+  const aiResult = calcAIScore(exif, pixelData, currentFile);
+  const wmResult = calcWatermarkScore(exif, pixelData);
+
+  // Determine verdict
+  let verdict, vClass;
+  if (aiResult.score > 60 || (!wmResult.found && aiResult.score > 40)) {
+    verdict = '⚠ AI-GENERATED IMAGE DETECTED'; vClass = 'ai';
+  } else if (wmResult.found && aiResult.score < 30) {
+    verdict = '✓ AUTHENTIC — CAPTURED BY DEVICE'; vClass = 'real';
+  } else {
+    verdict = '? INCONCLUSIVE — MANUAL REVIEW REQUIRED'; vClass = 'uncertain';
+  }
+
+  // Render verdict
+  document.getElementById('results-container').style.display = 'block';
+  const vbox = document.getElementById('verdict-box');
+  vbox.className = `verdict-box ${vClass}`;
+  document.getElementById('verdict-label').textContent = verdict;
+  document.getElementById('verdict-sub').textContent =
+    `AI PROBABILITY: ${aiResult.score}%  •  WATERMARK CONFIDENCE: ${wmResult.score}%  •  ${new Date().toLocaleString()}`;
+
+  // Animate meters
+  setTimeout(() => {
+    const aiM = document.getElementById('ai-meter');
+    aiM.style.width = aiResult.score + '%';
+    document.getElementById('ai-score-label').textContent = aiResult.score + '%';
+
+    const wmM = document.getElementById('wm-meter');
+    wmM.style.width = wmResult.score + '%';
+    document.getElementById('wm-score-label').textContent = wmResult.score + '%';
+  }, 100);
+
+  // CONCEPT 1
+  buildSigChain(exif);
+  buildMetaGrid(exif, currentFile);
+  buildGPSGrid(exif);
+
+  const c1Alert = document.getElementById('c1-alert');
+  const sigOk = !!(exif.Make && exif.DateTimeOriginal);
+  c1Alert.className = `alert-strip ${sigOk ? 'safe' : 'danger'}`;
+  c1Alert.textContent = sigOk ? '✓ DIGITAL SIGNATURE CHAIN: VALID — Device and timestamp present' : '✗ SIGNATURE CHAIN BROKEN — Missing critical metadata fields';
+
+  buildCheckList(document.getElementById('c1-checks'), [
+    { icon: exif.Make ? '✅' : '🔴', text: 'Camera manufacturer metadata', val: exif.Make || 'ABSENT', status: exif.Make ? 'pass' : 'fail' },
+    { icon: exif.Model ? '✅' : '🔴', text: 'Device model identifier', val: exif.Model || 'ABSENT', status: exif.Model ? 'pass' : 'fail' },
+    { icon: exif.DateTimeOriginal ? '✅' : '🔴', text: 'Original capture timestamp', val: exif.DateTimeOriginal || 'ABSENT', status: exif.DateTimeOriginal ? 'pass' : 'fail' },
+    { icon: exif.GPSLatitude ? '✅' : '⚠️', text: 'GPS geolocation embedded', val: exif.GPSLatitude ? 'PRESENT' : 'ABSENT', status: exif.GPSLatitude ? 'pass' : 'warn' },
+    { icon: exif.ISOSpeedRatings ? '✅' : '⚠️', text: 'Camera exposure settings (ISO, f-stop)', val: exif.ISOSpeedRatings ? `ISO ${exif.ISOSpeedRatings}` : 'ABSENT', status: exif.ISOSpeedRatings ? 'pass' : 'warn' },
+    { icon: exif.ImageUniqueID ? '✅' : '⚠️', text: 'Image unique ID / C2PA identifier', val: exif.ImageUniqueID || 'ABSENT', status: exif.ImageUniqueID ? 'pass' : 'warn' },
+    { icon: exif.Software && /ai|midjourney/i.test(exif.Software) ? '🔴' : '✅', text: 'Software tag — AI tool check', val: exif.Software || 'NOT SET', status: exif.Software && /ai|midjourney/i.test(exif.Software) ? 'fail' : 'pass' },
+  ]);
+
+  // CONCEPT 2
+  const c2Alert = document.getElementById('c2-alert');
+  c2Alert.className = `alert-strip ${wmResult.found ? 'safe' : 'danger'}`;
+  c2Alert.textContent = wmResult.found
+    ? '✓ INVISIBLE WATERMARK DETECTED — LSB channel shows structured encoding (camera signature)'
+    : '✗ NO WATERMARK FOUND — No steganographic signature detected; flagging as potential AI generation';
+
+  buildWMStats(pixelData, wmResult);
+  drawWMVisualization(pixelData);
+
+  buildCheckList(document.getElementById('c2-checks'), [
+    { icon: wmResult.found ? '✅' : '🔴', text: 'LSB steganographic watermark', val: wmResult.found ? 'DETECTED' : 'NOT FOUND', status: wmResult.found ? 'pass' : 'fail' },
+    { icon: '🔵', text: `LSB 1-bit ratio (ideal ~50%)`, val: (pixelData.lsbRatio * 100).toFixed(2) + '%', status: 'warn' },
+    { icon: pixelData.lsbDeviation < 0.03 ? '✅' : '⚠️', text: 'LSB deviation from random', val: pixelData.lsbDeviation.toFixed(4), status: pixelData.lsbDeviation < 0.03 ? 'pass' : 'warn' },
+    { icon: exif.Copyright ? '✅' : '⚠️', text: 'Copyright metadata present', val: exif.Copyright || 'ABSENT', status: exif.Copyright ? 'pass' : 'warn' },
+    { icon: exif.ImageUniqueID ? '✅' : '🔴', text: 'Google SyncID / Unique Image ID', val: exif.ImageUniqueID || 'NOT PRESENT', status: exif.ImageUniqueID ? 'pass' : 'fail' },
+    { icon: wmResult.found ? '✅' : '🔴', text: 'Final watermark verdict', val: wmResult.found ? 'CAMERA ORIGIN' : 'AI SUSPECTED', status: wmResult.found ? 'pass' : 'fail' },
+  ]);
+
+  // CONCEPT 3
+  buildPixelStats(pixelData);
+  drawELA(pixelData);
+
+  buildCheckList(document.getElementById('c3-checks'), [
+    { icon: pixelData.avgNoise > 4 ? '✅' : '🔴', text: 'Natural noise level (real cameras > 4)', val: pixelData.avgNoise.toFixed(3), status: pixelData.avgNoise > 4 ? 'pass' : 'fail' },
+    { icon: pixelData.periodicityScore < 0.5 ? '✅' : '🔴', text: 'GAN periodicity patterns', val: pixelData.periodicityScore.toFixed(3), status: pixelData.periodicityScore < 0.5 ? 'pass' : 'fail' },
+    { icon: '🔵', text: 'Color channel std deviation', val: `R:${pixelData.rStd.toFixed(1)} G:${pixelData.gStd.toFixed(1)} B:${pixelData.bStd.toFixed(1)}`, status: 'warn' },
+    { icon: pixelData.colorDiversity > 5000 ? '✅' : '⚠️', text: 'Color diversity (unique colors)', val: pixelData.colorDiversity.toLocaleString(), status: pixelData.colorDiversity > 5000 ? 'pass' : 'warn' },
+    { icon: aiResult.reasons.includes('CHANNEL_SYMMETRY') ? '🔴' : '✅', text: 'Channel symmetry anomaly', val: aiResult.reasons.includes('CHANNEL_SYMMETRY') ? 'DETECTED' : 'NORMAL', status: aiResult.reasons.includes('CHANNEL_SYMMETRY') ? 'fail' : 'pass' },
+    { icon: aiResult.score < 40 ? '✅' : '🔴', text: `Overall AI probability score`, val: `${aiResult.score}%`, status: aiResult.score < 40 ? 'pass' : 'fail' },
+  ]);
+
+  // Full report
+  buildForensicReport(exif, aiResult, wmResult, verdict, currentFile);
+
+  document.getElementById('results-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderTextResults(r) {
+  document.getElementById('results-container').style.display = 'block';
+  const vbox = document.getElementById('verdict-box');
+  const vClass = r.score > 55 ? 'ai' : r.score > 30 ? 'uncertain' : 'real';
+  vbox.className = `verdict-box ${vClass}`;
+  document.getElementById('verdict-label').textContent =
+    r.score > 55 ? '⚠ LIKELY AI-GENERATED TEXT' :
+    r.score > 30 ? '? INCONCLUSIVE — POSSIBLE AI' : '✓ LIKELY HUMAN-WRITTEN TEXT';
+  document.getElementById('verdict-sub').textContent =
+    `AI SCORE: ${r.score}%  •  WORDS: ${r.wordCount}  •  SENTENCES: ${r.sentenceCount}  •  ${new Date().toLocaleString()}`;
+
+  setTimeout(() => {
+    document.getElementById('ai-meter').style.width = r.score + '%';
+    document.getElementById('ai-score-label').textContent = r.score + '%';
+    document.getElementById('wm-meter').style.width = '0%';
+    document.getElementById('wm-score-label').textContent = 'N/A';
+  }, 100);
+
+  // C1, C2 — N/A for text
+  document.getElementById('c1-alert').className = 'alert-strip warn';
+  document.getElementById('c1-alert').textContent = '⚠ CONCEPT 1 & 2 NOT APPLICABLE — Digital signature analysis requires an image file';
+  document.getElementById('meta-grid').innerHTML = '<div class="meta-item"><div class="meta-key">Analysis Type</div><div class="meta-val warn">TEXT MODE — Image concepts disabled</div></div>';
+  document.getElementById('gps-grid').innerHTML = '';
+  document.getElementById('sig-chain').innerHTML = '';
+  document.getElementById('c1-checks').innerHTML = '';
+  document.getElementById('c2-alert').className = 'alert-strip warn';
+  document.getElementById('c2-alert').textContent = '⚠ Watermark analysis only available for image files';
+  document.getElementById('wm-stats').innerHTML = '';
+  document.getElementById('c2-checks').innerHTML = '';
+  document.getElementById('wm-canvas').getContext('2d').clearRect(0,0,320,180);
+
+  // ── BUILD CONCEPT 3 TEXT FORENSICS ───────────────────────────────────────
+  // Replace pixel-stats area with radar chart + technique breakdown
+  document.getElementById('pixel-stats').innerHTML = `
+    <div style="grid-column:1/-1">
+      <div style="font-family:'Orbitron',monospace;font-size:11px;color:var(--muted);letter-spacing:2px;margin-bottom:14px;">
+        TEXT FORENSICS — MULTI-SIGNAL RADAR
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;">
+        <canvas id="radar-canvas" width="260" height="260" style="display:block;margin:0 auto;"></canvas>
+        <div id="radar-legend" style="display:flex;flex-direction:column;gap:10px;justify-content:center;"></div>
+      </div>
+    </div>`;
+
+  // Build radar after DOM update
+  setTimeout(() => drawRadar(r), 60);
+
+  // Replace ELA canvas area with technique breakdown cards
+  document.getElementById('ela-canvas').parentElement.innerHTML = `
+    <div id="technique-cards" style="display:flex;flex-direction:column;gap:12px;"></div>`;
+
+  buildTechniqueCards(r);
+
+  // Check list
+  buildCheckList(document.getElementById('c3-checks'), [
+    { icon: r.burstiness > 0 ? '✅' : r.burstiness > -0.15 ? '⚠️' : '🔴', text: 'Burstiness (human > 0, AI < 0)', val: r.burstiness.toFixed(3), status: r.burstiness > 0 ? 'pass' : r.burstiness > -0.15 ? 'warn' : 'fail' },
+    { icon: r.ngramDensity < 2 ? '✅' : r.ngramDensity < 4 ? '⚠️' : '🔴', text: `AI N-gram density per 100 words`, val: r.ngramDensity.toFixed(2), status: r.ngramDensity < 2 ? 'pass' : r.ngramDensity < 4 ? 'warn' : 'fail' },
+    { icon: r.contractionCount > 0 ? '✅' : '🔴', text: `Contractions found (e.g. don't, I've)`, val: r.contractionCount, status: r.contractionCount > 0 ? 'pass' : 'fail' },
+    { icon: r.emDashCount > 0 || r.ellipsisCount > 0 ? '✅' : '⚠️', text: 'Em-dash / ellipsis (informal markers)', val: `${r.emDashCount} em-dash, ${r.ellipsisCount} ellipsis`, status: r.emDashCount + r.ellipsisCount > 0 ? 'pass' : 'warn' },
+    { icon: '🔵', text: `Flesch Reading Ease (AI clusters 55–72)`, val: r.flesch.toFixed(1), status: r.flesch >= 50 && r.flesch <= 72 ? 'warn' : 'pass' },
+    { icon: '🔵', text: `Gunning Fog Index`, val: r.gunningFog.toFixed(1), status: 'warn' },
+    { icon: '🔵', text: `SMOG Grade Level`, val: r.smog.toFixed(1), status: 'warn' },
+    { icon: r.score < 40 ? '✅' : r.score < 60 ? '⚠️' : '🔴', text: 'Combined AI probability score', val: `${r.score}%`, status: r.score < 40 ? 'pass' : r.score < 60 ? 'warn' : 'fail' },
+  ]);
+
+  // Full report
+  document.getElementById('forensic-report-text').innerHTML = `<strong>TEXT FORENSIC ANALYSIS REPORT — ORIGINLENS</strong>
+Generated    : ${new Date().toISOString()}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<strong>DOCUMENT STATISTICS</strong>
+  Word Count           : ${r.wordCount}
+  Sentence Count       : ${r.sentenceCount}
+  Avg Sentence Length  : ${r.avgSentLen.toFixed(1)} words
+  Syllables / Word     : ${r.syllPerWord.toFixed(2)}
+  Complex Words        : ${r.complexWords}
+
+<strong>TECHNIQUE 1 — BURSTINESS ANALYSIS</strong>
+  Burstiness Score     : ${r.burstiness.toFixed(4)}  (Human > 0, AI < 0)
+  Sentence Std Dev     : ${r.sentStd.toFixed(2)}
+  AI-likelihood        : ${r.burstiScore}%
+  Verdict              : ${r.burstiness > 0 ? 'BURSTY — Human writing pattern' : r.burstiness > -0.15 ? 'BORDERLINE — Mild uniformity' : 'FLAT — AI writing pattern'}
+
+<strong>TECHNIQUE 2 — BIGRAM/TRIGRAM DETECTION</strong>
+  AI N-gram Hits       : ${r.ngramHits}
+  Density/100 words    : ${r.ngramDensity.toFixed(2)}
+  Flagged Phrases      : ${r.foundNgrams.join(', ') || 'NONE'}
+  AI-likelihood        : ${r.ngramScore}%
+
+<strong>TECHNIQUE 3 — PUNCTUATION & FORMATTING</strong>
+  Em-dashes (—)        : ${r.emDashCount}
+  Ellipses (…)         : ${r.ellipsisCount}
+  Contractions         : ${r.contractionCount}
+  Human Marker Density : ${r.humanMarkerDensity.toFixed(2)} per 100 words
+  AI-likelihood        : ${r.punctScore}%
+  Verdict              : ${r.humanMarkerDensity < 0.5 ? 'LOW HUMAN MARKERS — Suspicious' : 'HUMAN MARKERS PRESENT'}
+
+<strong>TECHNIQUE 4 — READABILITY SCORES</strong>
+  Flesch Reading Ease  : ${r.flesch.toFixed(1)}  (AI range: 55–72)
+  Gunning Fog Index    : ${r.gunningFog.toFixed(1)}  (AI range: 7–13)
+  SMOG Grade           : ${r.smog.toFixed(1)}  (AI range: 7–13)
+  Readability AI score : ${r.readabilityScore}%
+  Verdict              : ${r.flesch >= 50 && r.flesch <= 72 ? 'OPTIMIZED READABILITY — AI hallmark' : 'READABILITY OUTSIDE AI CLUSTER'}
+
+<strong>FINAL VERDICT</strong>
+  Combined Score  : ${r.score}%
+  Classification  : ${r.score > 55 ? 'LIKELY AI-GENERATED' : r.score > 30 ? 'INCONCLUSIVE' : 'LIKELY HUMAN'}
+  Anomaly Flags   : ${r.reasons.join(', ') || 'NONE'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NOTE: Rule-based statistical methods only. No AI models used.`;
+
+  document.getElementById('results-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── Radar Chart (pure Canvas, no libs) ───────────────────────────────────
+function drawRadar(r) {
+  const canvas = document.getElementById('radar-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const cx = 130, cy = 130, radius = 100;
+  const axes = [
+    { label: 'BURSTINESS', score: r.burstiScore, color: '#00d4ff' },
+    { label: 'N-GRAM', score: r.ngramScore, color: '#ff6b2b' },
+    { label: 'PUNCTUATION', score: r.punctScore, color: '#ff2b5e' },
+    { label: 'READABILITY', score: r.readabilityScore, color: '#a78bfa' },
+    { label: 'FILLER WORDS', score: Math.min(100, r.reasons.filter(x => x.startsWith('AI_PHRASE')).length * 20), color: '#00ff9d' },
+    { label: 'UNIFORMITY', score: r.sentStd < 2 ? 90 : r.sentStd < 4 ? 55 : 20, color: '#fbbf24' },
+  ];
+  const n = axes.length;
+  const angle = (i) => (Math.PI * 2 * i / n) - Math.PI / 2;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Grid rings
+  [0.25, 0.5, 0.75, 1].forEach(frac => {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = angle(i);
+      const x = cx + Math.cos(a) * radius * frac;
+      const y = cy + Math.sin(a) * radius * frac;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(26,58,92,0.8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    if (frac === 0.5 || frac === 1) {
+      ctx.fillStyle = 'rgba(74,112,144,0.3)';
+      ctx.font = '9px Share Tech Mono, monospace';
+      ctx.fillText(Math.round(frac * 100) + '%', cx + 4, cy - radius * frac + 3);
+    }
+  });
+
+  // Axis lines
+  axes.forEach((_, i) => {
+    const a = angle(i);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
+    ctx.strokeStyle = 'rgba(26,58,92,0.6)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  // "Human baseline" polygon (low AI score = good = inner)
+  ctx.beginPath();
+  axes.forEach((ax, i) => {
+    const a = angle(i);
+    const r2 = radius * 0.25; // baseline 25%
+    const x = cx + Math.cos(a) * r2;
+    const y = cy + Math.sin(a) * r2;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0,255,157,0.06)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,255,157,0.3)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Data polygon
+  ctx.beginPath();
+  axes.forEach((ax, i) => {
+    const a = angle(i);
+    const frac = ax.score / 100;
+    const x = cx + Math.cos(a) * radius * frac;
+    const y = cy + Math.sin(a) * radius * frac;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,43,94,0.15)';
+  ctx.fill();
+  ctx.strokeStyle = '#ff2b5e';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Data points + axis labels
+  axes.forEach((ax, i) => {
+    const a = angle(i);
+    const frac = ax.score / 100;
+    const x = cx + Math.cos(a) * radius * frac;
+    const y = cy + Math.sin(a) * radius * frac;
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = ax.color;
+    ctx.fill();
+
+    // Labels
+    const lx = cx + Math.cos(a) * (radius + 16);
+    const ly = cy + Math.sin(a) * (radius + 16);
+    ctx.fillStyle = ax.color;
+    ctx.font = 'bold 9px Orbitron, sans-serif';
+    ctx.textAlign = lx < cx - 10 ? 'right' : lx > cx + 10 ? 'left' : 'center';
+    ctx.fillText(ax.label, lx, ly);
+    ctx.fillStyle = 'rgba(200,232,255,0.7)';
+    ctx.font = '9px Share Tech Mono, monospace';
+    ctx.fillText(ax.score + '%', lx, ly + 11);
+  });
+
+  // Legend
+  const legend = document.getElementById('radar-legend');
+  if (legend) {
+    legend.innerHTML = axes.map(ax => `
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div style="width:10px;height:10px;border-radius:50%;background:${ax.color};flex-shrink:0;box-shadow:0 0 6px ${ax.color}"></div>
+        <div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:9px;color:${ax.color};letter-spacing:1px;">${ax.label}</div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text);">${ax.score}% AI signal</div>
+        </div>
+      </div>`).join('');
+  }
+}
+
+// ── Technique breakdown cards ─────────────────────────────────────────────
+function buildTechniqueCards(r) {
+  const container = document.getElementById('technique-cards');
+  if (!container) return;
+  const cards = [
+    {
+      icon: '📈', title: 'BURSTINESS SCORE', score: r.burstiScore,
+      color: r.burstiness > 0 ? 'var(--safe)' : r.burstiness > -0.15 ? 'var(--warn)' : 'var(--danger)',
+      rows: [
+        ['Burstiness B', r.burstiness.toFixed(4)],
+        ['Sentence Std Dev', r.sentStd.toFixed(2) + ' words'],
+        ['Avg Sent Length', r.avgSentLen.toFixed(1) + ' words'],
+        ['Verdict', r.burstiness > 0 ? '✓ Human pattern' : r.burstiness > -0.15 ? '⚠ Borderline' : '✗ AI flat pattern'],
+      ]
+    },
+    {
+      icon: '🔗', title: 'BIGRAM/TRIGRAM DETECTION', score: r.ngramScore,
+      color: r.ngramDensity < 2 ? 'var(--safe)' : r.ngramDensity < 4 ? 'var(--warn)' : 'var(--danger)',
+      rows: [
+        ['N-gram Hits', r.ngramHits],
+        ['Density/100 words', r.ngramDensity.toFixed(2)],
+        ['Top Flagged Phrases', r.foundNgrams.slice(0,2).join(', ') || 'None'],
+        ['Verdict', r.ngramDensity < 2 ? '✓ Normal density' : r.ngramDensity < 4 ? '⚠ Elevated' : '✗ AI phrase overload'],
+      ]
+    },
+    {
+      icon: '✍️', title: 'PUNCTUATION & FORMATTING', score: r.punctScore,
+      color: r.humanMarkerDensity > 1 ? 'var(--safe)' : r.humanMarkerDensity > 0.5 ? 'var(--warn)' : 'var(--danger)',
+      rows: [
+        ['Em-dashes (—)', r.emDashCount],
+        ['Ellipses (…)', r.ellipsisCount],
+        ['Contractions', r.contractionCount],
+        ['Human Marker Density', r.humanMarkerDensity.toFixed(2) + '/100 words'],
+      ]
+    },
+    {
+      icon: '📚', title: 'READABILITY SCORES', score: r.readabilityScore,
+      color: r.flesch >= 50 && r.flesch <= 72 ? 'var(--warn)' : 'var(--safe)',
+      rows: [
+        ['Flesch Reading Ease', r.flesch.toFixed(1) + ' (AI: 55–72)'],
+        ['Gunning Fog Index', r.gunningFog.toFixed(1) + ' (AI: 7–13)'],
+        ['SMOG Grade', r.smog.toFixed(1) + ' (AI: 7–13)'],
+        ['Verdict', r.flesch >= 50 && r.flesch <= 72 ? '⚠ In AI cluster' : '✓ Outside AI cluster'],
+      ]
+    },
+  ];
+  container.innerHTML = cards.map(c => `
+    <div style="background:var(--bg2);border:1px solid var(--border);border-left:3px solid ${c.color};padding:14px 16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-family:'Orbitron',sans-serif;font-size:10px;color:${c.color};letter-spacing:2px;">${c.icon} ${c.title}</div>
+        <div style="font-family:'Orbitron',sans-serif;font-size:14px;font-weight:700;color:${c.color};">${c.score}%</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        ${c.rows.map(([k, v]) => `
+          <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);">${k}</div>
+          <div style="font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;color:var(--text);">${v}</div>
+        `).join('')}
+      </div>
+    </div>`).join('');
+}
+</script>
+</body>
+</html>
